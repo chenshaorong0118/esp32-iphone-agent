@@ -153,6 +153,12 @@ extension AgentLoop {
             try await phone.pressDrag(p("x1"), p("y1"), p("x2"), p("y2"))
         case "switch": try await phone.switchApp()
         case "swipe": try await phone.swipe(p("x1"), p("y1"), p("x2"), p("y2"), hold: true)
+        case "pinch":
+            do {
+                try await phone.pinch(p("x"), p("y"), from: p("r1"), to: p("r2"))
+            } catch let error as DeviceError where error.message.contains("Bluetooth Touch") || error.message.contains("ptrmode touch") {
+                return ("result", error.message)
+            }
         // a drawing's stroke under the button (Notes' canvas, 2026-12-04 user runs) starts on it or runs into it
         case "path":
             let line = points(a).map { CGPoint(x: $0.x / 1000, y: $0.y / 1000) }

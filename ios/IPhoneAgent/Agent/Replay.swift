@@ -112,7 +112,7 @@ struct Replay {
     }
 
     /// Moves that can be repeated blindly; anything else (notes, done, unknown words) goes to the model.
-    static let replayable: Set<String> = ["tap", "swipe", "type", "clear", "home", "back", "key", "wait", "open"]
+    static let replayable: Set<String> = ["tap", "swipe", "pinch", "type", "clear", "home", "back", "key", "wait", "open"]
 
     static func decide(_ step: Step, screen: Data?) -> Decision {
         let name = step.action["action"]?.str ?? ""
@@ -170,6 +170,7 @@ struct Replay {
                           : "Swipe down (the finger moves down: the content moves down, showing what is above)"
         case "path": return "Draw the recorded path"
         case "circle": return "Draw a circle"
+        case "pinch": return n("r2") >= n("r1") ? "Pinch to zoom in" : "Pinch to zoom out"
         case "type": return "Type \"\(action["text"]?.str ?? "")\""
         case "clear": return "Clear the text field"
         case "key": return "Press \(action["combo"]?.str ?? "a key")"

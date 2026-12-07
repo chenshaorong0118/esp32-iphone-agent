@@ -178,8 +178,10 @@ import UIKit
         }
     }
 
-    /// The board is an absolute mouse (flash.sh --abs): X/Y are screen fractions, so no homing, calibration or aiming.
+    /// The board is absolute (USB absolute mouse or BLE touch digitizer): X/Y are screen fractions, no calibration.
     @Published var absolute = false
+    /// The board is a BLE multi-touch digitizer (`ptrmode touch`): supports native `pinch` / `rotate` without AssistiveTouch.
+    @Published var touchDigitizer = false
     /// The last measure had a frame before and a new one after its nudge: a "not found" then means not on screen.
     private(set) var measureHadFrames = false
     /// A Bluetooth HID board: iOS ignores its Home key, so Home is the swipe up from the home bar.
@@ -905,12 +907,28 @@ import UIKit
                                  step: hold && points.count == 2 ? Self.dragStep : nil, held: true)
                 from = p
             }
-            if hold && (!absolute || swipeHome) { try await restStill() } else if hold { try await Task.sleep(nanoseconds: UInt64(Self.hold * 1e9)) }
+            if hold && (!absolute || (swipeHome && !touchDigitizer)) { try await restStill() } else if hold { try await Task.sleep(nanoseconds: UInt64(Self.hold * 1e9)) }
         } catch {
             _ = try? await device.send("release")
             throw error
         }
         try await device.send("release")
+    }
+
+    /// Two-finger horizontal pinch centered at (cx, cy), moving each finger from radius r1 to r2 (screen width fractions).
+    /// Requires Bluetooth Touch mode (`ptrmode touch`, Accessibility › Zoom on).
+    func pinch(_ cx: Double, _ cy: Double, from r1: Double, to r2: Double) async throws {
+        guard touchDigitizer else {
+            throw DeviceError(message: "pinch requires Bluetooth Touch mode (Settings › Board › Pointer › Touch)")
+        }
+        let ix = Int((min(max(cx, 0), 1) * Double(Self.absoluteSpan.w)).rounded())
+        let iy = Int((min(max(cy, 0), 1) * Double(Self.absoluteSpan.h)).rounded())
+        let ir1 = Int((min(max(r1, 0), 0.5) * Double(Self.absoluteSpan.w)).rounded())
+        let ir2 = Int((min(max(r2, 0), 0.5) * Double(Self.absoluteSpan.w)).rounded())
+        log(String(format: "pinch (%.3f, %.3f) r %.3f -> %.3f", cx, cy, r1, r2))
+        try await device.send("pinch \(ix) \(iy) \(ir1) \(ir2)")
+        pos = (ix, iy)
+        try await Task.sleep(nanoseconds: UInt64(Self.tapGap * 1e9))
     }
 
     /// The rest before lifting, for the relative mouse: a mouse at rest sends no reports, so iOS keeps the drag's last

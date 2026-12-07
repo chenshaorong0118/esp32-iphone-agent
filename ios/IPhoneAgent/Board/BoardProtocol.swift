@@ -28,12 +28,13 @@ struct BoardStatus: Codable, Equatable {
     var rst: String?
     var heap: Int?
     var psram: Int?
-    var abs: Int?      // 1: an absolute mouse (ptrmode abs, either mode, or flash.sh --abs); in every status, so missing means a relative one
+    var abs: Int?      // 1: absolute pointer (USB absolute mouse or BLE touch digitizer); missing means relative
+    var touch: Int?    // 5: BLE multi-touch digitizer contacts supported (ptrmode touch); nil = mouse only
     var usb: String?   // ok | asleep | off
     var board: String? // Board model; absent on stock USB firmware.
     var hid: String?   // BLE HID on this connection: ok once paired and subscribed.
     var hidm: String?  // usb | ble: the input this --dual-hid board uses now, switched with `hidmode`; nil: fixed
-    var ptr: String?   // rel | abs: a USB+BLE board (either mode), switched with `ptrmode`; in every status, so not carried
+    var ptr: String?   // rel | abs | touch: a USB+BLE board (either mode), switched with `ptrmode`
     var net: String?   // ap | sta | none
     var ip: String?
     var sta: Int?
@@ -57,14 +58,15 @@ struct BoardStatus: Codable, Equatable {
     /// A Bluetooth-only image (Note 4, StopWatch, --ble-hid): Bluetooth HID with no `hidm`. Its mouse is always the
     /// relative one: `ptrmode` and the Bluetooth absolute report map exist only in the USB+BLE image (HID_DUAL).
     var bluetoothOnly: Bool { isWirelessHID && hidm == nil }
-    /// The pointer is the absolute mouse (`abs` 1): a USB+BLE board set to it, or a --abs USB build; never a
-    /// Bluetooth-only board, whatever its status says.
+    /// The pointer is absolute (`abs` 1): USB absolute mouse, BLE multi-touch digitizer (`ptr == "touch"`), or --abs build.
     var absolutePointer: Bool { abs == 1 && !bluetoothOnly }
+    /// The board is running the BLE multi-touch digitizer (`ptrmode touch`), supporting native `pinch` / `rotate`.
+    var touchDigitizer: Bool { !bluetoothOnly && (ptr == "touch" || (touch ?? 0) > 0) }
     /// Settings › Board › Pointer: only a USB+BLE board (hidm) that reports its pointer (ptr) can switch it.
     var pointerSwitchable: Bool { ptr != nil && hidm != nil }
-    /// The Pointer picker shows in USB mode only: over Bluetooth the absolute mouse is off until issue #203 (it could leave the screen stuck),
-    /// so the firmware keeps BLE mode relative and refuses `ptrmode abs` there (2026-11-30).
-    var pointerPickable: Bool { pointerSwitchable && hidm == "usb" }
+    /// USB picks between Absolute mouse and Relative mouse; Bluetooth picks between Relative mouse and Touch (Zoom).
+    /// Bluetooth absolute mouse stays off until issue #203.
+    var pointerPickable: Bool { pointerSwitchable && (hidm == "usb" || hidm == "ble") }
     /// The link the mouse and keyboard go over now: "usb" or "ble".
     var hidTransport: String { hidm ?? (isWirelessHID ? "ble" : "usb") }
     // A named board must report its input capability: its USB port may only supply power.

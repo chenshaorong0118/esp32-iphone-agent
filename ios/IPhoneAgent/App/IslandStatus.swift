@@ -115,6 +115,7 @@ struct IslandStatus: Equatable {
         case "type", "clear": minimal = String(localized: "Type")
         case "key": minimal = String(localized: "Key")
         case "swipe": minimal = String(localized: "Swipe")
+        case "pinch": minimal = String(localized: "Zoom")
         case "path", "circle": minimal = String(localized: "Draw")
         case "home": minimal = String(localized: "Home")
         case "back": minimal = String(localized: "Back")
@@ -141,6 +142,10 @@ struct IslandStatus: Equatable {
             } else {
                 label = look.y > 0 ? String(localized: "Swiping down") : String(localized: "Swiping up")
             }
+            return Self(short: label, full: label, look: look, minimal: minimal)
+        case "pinch":
+            let zoomIn = (act["r2"]?.double ?? 0) >= (act["r1"]?.double ?? 0)
+            let label = zoomIn ? String(localized: "Zooming in") : String(localized: "Zooming out")
             return Self(short: label, full: label, look: look, minimal: minimal)
         case "path", "circle":
             return Self(short: String(localized: "Drawing…"), full: String(localized: "Drawing…"), look: look, minimal: minimal)

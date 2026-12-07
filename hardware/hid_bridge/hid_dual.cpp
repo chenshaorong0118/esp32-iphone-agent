@@ -34,15 +34,17 @@ static bool bleAtBoot() {
   nvs_close(h);
   return ble == 1;
 }
-static bool absAtBoot() {
+static PtrMode ptrAtBoot() {
   nvs_handle_t h;
-  uint8_t on = 1, ble = 0;
+  uint8_t on = 0, touch = 0, ble = 0;
   // no "hid" namespace: a new board (or one whose NVS was erased) that never chose: relative
-  if (nvs_flash_init() != ESP_OK || nvs_open("hid", NVS_READONLY, &h) != ESP_OK) return ptr_mode_abs_at_boot(false, 0, 0);
-  bool saved = nvs_get_u8(h, "abs", &on) == ESP_OK;  // Preferences::putBool stores a u8
+  if (nvs_flash_init() != ESP_OK || nvs_open("hid", NVS_READONLY, &h) != ESP_OK)
+    return ptr_mode_at_boot(false, false, false, false, false);
+  bool savedAbs = nvs_get_u8(h, "abs", &on) == ESP_OK;  // Preferences::putBool stores a u8
+  bool savedTouch = nvs_get_u8(h, "touch", &touch) == ESP_OK;
   nvs_get_u8(h, "ble", &ble);
   nvs_close(h);
-  return ptr_mode_abs_at_boot(saved, on, ble);
+  return ptr_mode_at_boot(savedAbs, on != 0, savedTouch, touch != 0, ble == 1);
 }
 alignas(USBHIDMouse) static uint8_t relStore[sizeof(USBHIDMouse)];
 alignas(AbsMouse) static uint8_t absStore[sizeof(AbsMouse)];
@@ -52,14 +54,14 @@ static USBHIDMouse *relDev;  // exactly one of the two is built (and so in the d
 static AbsMouse *absDev;
 static USBHIDKeyboard *usbKeyboardDev;
 static USBHIDConsumerControl *usbConsumerDev;
-static bool bleBoot;  // BLE mode at boot: no USB HID interface (absDev stays null, so hid_abs() is the BLE mouse's kind below)
-static bool bleAbs;
+static bool bleBoot;  // BLE mode at boot: no USB HID interface (absDev stays null)
+static PtrMode bootPtr = PTR_REL;
 static struct PickDevices {
   PickDevices() {
-    bool abs = absAtBoot();
+    bootPtr = ptrAtBoot();
     bleBoot = bleAtBoot();
-    if (bleBoot) { bleAbs = abs; return; }
-    if (abs) absDev = new (absStore) AbsMouse();
+    if (bleBoot) return;
+    if (bootPtr == PTR_ABS) absDev = new (absStore) AbsMouse();
     else relDev = new (relStore) USBHIDMouse();
     usbKeyboardDev = new (kbdStore) USBHIDKeyboard();  // after the mouse: the standard build's order
     usbConsumerDev = new (ccStore) USBHIDConsumerControl();
@@ -77,7 +79,8 @@ void hid_dual_begin() {
   if (absDev) absDev->begin();
   if (usbKeyboardDev) usbKeyboardDev->begin();
   if (usbConsumerDev) usbConsumerDev->begin();
-  ble_hid_use_absolute(hid_abs());  // before ble_begin(): the Bluetooth mouse is the same kind
+  ble_hid_use_absolute(bootPtr == PTR_ABS);
+  ble_hid_use_touch(bootPtr == PTR_TOUCH);
   if (hid_ble() || bleBoot) return;
   usbMouse = relDev;  // nullptr with the absolute mouse: the calls below go to absDev
   usbKeyboard = usbKeyboardDev;
@@ -85,10 +88,14 @@ void hid_dual_begin() {
 }
 
 static bool usbInput() { return usbKeyboard != nullptr; }  // USB mode
-bool hid_abs() { return absDev != nullptr || bleAbs; }  // either mode: the USB mouse and the Bluetooth one are the same kind
-bool hid_abs_boot() { return hid_abs(); }  // hid_mode_load: before hid_dual_begin
+bool hid_abs() { return absDev != nullptr || (bleBoot && bootPtr == PTR_ABS); }
+bool hid_touch() { return bleBoot && bootPtr == PTR_TOUCH; }
+const char *hid_ptr_name() { return hid_touch() ? "touch" : (hid_abs() ? "abs" : "rel"); }
+bool hid_abs_boot() { return hid_abs(); }      // hid_mode_load: before hid_dual_begin
+bool hid_touch_boot() { return hid_touch(); }  // hid_mode_load: before hid_dual_begin
 
 bool hid_set_abs(bool on) { return hid_abs_save(on); }
+bool hid_set_touch(bool on) { return hid_touch_save(on); }
 
 void DualMouse::move(int8_t x, int8_t y, int8_t wheel, int8_t pan) {
   if (usbInput() && absDev) absDev->move(x, y, wheel, pan);  // emulated: `home`, `move` and the scroll wheel still work

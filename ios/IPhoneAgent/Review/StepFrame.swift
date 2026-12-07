@@ -106,6 +106,9 @@ struct ActionOverlay: View {
                 Ripple(t: t).position(p(n("x"), n("y")))
             case "swipe":
                 Trail(points: [p(n("x1"), n("y1")), p(n("x2"), n("y2"))], t: t)
+            case "pinch":
+                Trail(points: [p(n("x") - n("r1"), n("y")), p(n("x") - n("r2"), n("y"))], t: t)
+                Trail(points: [p(n("x") + n("r1"), n("y")), p(n("x") + n("r2"), n("y"))], t: t)
             case "path":
                 Trail(points: points(action).map { p($0.x, $0.y) }, t: t)
             case "circle":

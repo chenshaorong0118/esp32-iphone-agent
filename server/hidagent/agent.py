@@ -56,6 +56,8 @@ Actions:
   tap X Y [precise]         (precise: the pointer is located and corrected before tapping, about 1 s slower;
                              use it for small or tightly packed targets: list rows, checkmarks, toggles, small icons)
   swipe X1 Y1 X2 Y2         (finger moves from X1,Y1 to X2,Y2: "swipe down" means Y2 > Y1)
+  pinch X Y R1 R2           (two-finger pinch centered at X,Y from radius R1 to R2 in x units; R2 > R1 zooms in,
+                             R2 < R1 zooms out; requires Bluetooth Touch mode)
   path X1 Y1 X2 Y2 X3 Y3 …  (one continuous stroke through 2-20 points, for drawing)
   circle X Y R              (draw a circle centered at X Y; R is the radius in x units)
   type TEXT                 (ASCII; Chinese becomes pinyin, emoji are dropped; tap the input field first)
@@ -73,7 +75,8 @@ DO: tap 152 362"""
 META = ("t", "thought", "thought_zh", "think_s", "act_s", "shot", "_shot", "changed")  # not part of the action
 
 # action name -> argument names; numeric arguments are 0-1000 screen coordinates
-ACTIONS = {"tap": ("x", "y"), "swipe": ("x1", "y1", "x2", "y2"), "circle": ("x", "y", "r"), "path": ("points",),
+ACTIONS = {"tap": ("x", "y"), "swipe": ("x1", "y1", "x2", "y2"), "pinch": ("x", "y", "r1", "r2"),
+           "circle": ("x", "y", "r"), "path": ("points",),
            "type": ("text",), "key": ("combo",), "done": ("answer",), "fail": ("reason",),
            "home": (), "back": (), "wait": (), "replan": (), "open": ("app",)}
 TEXT_ARGS = ("text", "combo", "answer", "reason", "app")
@@ -290,6 +293,7 @@ class Agent:
         match a["action"]:
             case "tap": await self.phone.tap(p("x"), p("y"), aim=a.get("precise", False) or self._missed())
             case "swipe": await self.phone.swipe(p("x1"), p("y1"), p("x2"), p("y2"))
+            case "pinch": await self.phone.pinch(p("x"), p("y"), p("r1"), p("r2"))
             case "path": await self.phone.drag([(x / 1000, y / 1000) for x, y in a["points"]])
             case "circle": await self.phone.drag(circle(p("x"), p("y"), p("r"), self.screen.aspect))
             case "type": await self.phone.type(a["text"])
@@ -307,6 +311,7 @@ def _pointer_path(act: dict) -> list[tuple[float, float]]:
     match act["action"]:
         case "tap": return [f(act["x"], act["y"])]
         case "swipe": return [f(act["x1"], act["y1"]), f(act["x2"], act["y2"])]
+        case "pinch": return [f(act["x"] - act["r1"], act["y"]), f(act["x"] + act["r1"], act["y"])]
         case "path": return [f(*p) for p in act["points"]]
         case "circle": return [f(act["x"] + act["r"], act["y"])]
         case "home": return [(0.5, 0.995), (0.5, 0.6)]

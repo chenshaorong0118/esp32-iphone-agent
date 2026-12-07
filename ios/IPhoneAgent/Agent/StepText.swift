@@ -9,6 +9,7 @@ enum StepText {
         case "replan (stuck)", "replan": return String(localized: "Made a new plan")
         case "tap": return String(localized: "Tap at \(n("x")), \(n("y"))")
         case "swipe": return String(localized: "Swipe")
+        case "pinch": return n("r2") >= n("r1") ? String(localized: "Zoom in") : String(localized: "Zoom out")
         case "path": return String(localized: "Draw a path")
         case "circle": return String(localized: "Draw a circle")
         case "type": return String(localized: "Type “\(s["text"]?.str ?? "")”")
@@ -63,7 +64,7 @@ enum StepText {
         switch name {
         case "plan", "replan (stuck)": return "list.bullet.clipboard"
         case "tap": return "hand.tap"
-        case "swipe", "path", "circle": return "hand.draw"
+        case "swipe", "pinch", "path", "circle": return "hand.draw"
         case "type", "clear": return "keyboard"
         case "say": return "waveform"
         case "open": return "arrow.up.forward.app"  // not a magnifier: it read as a search button (Henry 2026-11-18)

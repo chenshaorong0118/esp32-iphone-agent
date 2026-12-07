@@ -90,6 +90,8 @@ enum PlanText {
             return base
         case "swipe":
             return "swipe \(n("x1")) \(n("y1")) \(n("x2")) \(n("y2"))"
+        case "pinch":
+            return "pinch \(n("x")) \(n("y")) \(n("r1")) \(n("r2"))"
         case "type": return "type \"\(quoted(action["text"]?.str ?? ""))\""
         case "open": return "open \"\(quoted(action["app"]?.str ?? ""))\""
         case "key": return "key \(action["combo"]?.str ?? "")"

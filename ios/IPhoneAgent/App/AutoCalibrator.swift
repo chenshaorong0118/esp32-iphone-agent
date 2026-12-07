@@ -50,7 +50,9 @@ import UIKit
     /// Onboarding's evidence that the pointer works on this iPhone: a valid calibration for the relative mouse. The
     /// absolute one has nothing to calibrate (`calibrated` is always true, with AssistiveTouch off too), so the
     /// pointer seen on this link: the user's "Yes", a passed touch check (pointerWorks).
-    var pointerReady: Bool { app.pointer.absolute ? pointerProven : hasValidCalibration }
+    var pointerReady: Bool {
+        app.pointer.touchDigitizer ? true : (app.pointer.absolute ? pointerProven : hasValidCalibration)
+    }
     /// The calibration board is up.
     @Published private(set) var boardOpen = false
     /// The small success toast ("Pointer calibrated ±0.6%").

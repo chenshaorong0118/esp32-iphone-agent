@@ -51,6 +51,7 @@ enum StillRepeat {
         func n(_ k: String) -> String { s[k]?.double.map { String(Int($0.rounded())) } ?? "?" }
         switch name {
         case "tap", "circle": return "`\(name) \(n("x")) \(n("y"))`"
+        case "pinch": return "`pinch \(n("x")) \(n("y")) \(n("r1")) \(n("r2"))`"
         case "swipe": return "`swipe \(n("x1")) \(n("y1")) \(n("x2")) \(n("y2"))`"
         case "open": return "`open \(s["app"]?.str ?? "")`"
         case "key": return "`key \(s["combo"]?.str ?? "")`"

@@ -82,6 +82,8 @@ Actions:
                              like tap "删除"; if the words show in several places or not at all, the result says so)
   swipe X1 Y1 X2 Y2         (finger moves from X1,Y1 to X2,Y2: "swipe down" means Y2 > Y1)
   swipe X1 Y1 X2 Y2 hold    (press and hold at X1,Y1 first, then move: drag an icon, a list row or a text handle)
+  pinch X Y R1 R2           (two-finger pinch centered at X,Y from radius R1 to R2 in x units; R2 > R1 zooms in,
+                             R2 < R1 zooms out; requires Bluetooth Touch mode)
   path X1 Y1 X2 Y2 X3 Y3 …  (one continuous stroke through 2-20 points, for drawing)
   circle X Y R              (draw a circle centered at X Y; R is the radius in x units)
   type TEXT                 (English, Chinese or accented Latin; emoji are dropped; tap the input field first)

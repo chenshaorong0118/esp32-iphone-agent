@@ -7,11 +7,14 @@
 #include "ble_hid.h"
 
 void hid_dual_begin();  // after hid_mode_load(), before USB.begin()
-// The pointer is the absolute mouse instead of the relative one (`ptrmode`, status "abs":1), in both modes: the USB
-// descriptor has one of the two (hid_dual.cpp), the Bluetooth report map the same kind. Chosen at boot.
+// The pointer mode chosen at boot: USB absolute mouse (`hid_abs()`), BLE multi-touch digitizer (`hid_touch()`),
+// or relative mouse (neither). Both `hid_abs()` and `hid_touch()` take `abs` commands and report `"abs":1`.
 bool hid_abs();
-// Keeps the pointer for the next boot (both modes). false when NVS fails.
+bool hid_touch();
+const char *hid_ptr_name();
+// Keeps the pointer for the next boot. false when NVS fails.
 bool hid_set_abs(bool on);
+bool hid_set_touch(bool on);
 
 class DualMouse {
 public:

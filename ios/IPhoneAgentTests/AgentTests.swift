@@ -7,6 +7,31 @@ import XCTest
     override func setUp() { super.setUp(); WaitFor.plainMost = 0.6 }  // the fake screen never changes by itself
     override func tearDown() { WaitFor.plainMost = WaitFor.most; super.tearDown() }
 
+    func testPinchParsesAndSendsBoardCommandInTouchMode() async throws {
+        let act = try Actions.parseCommand("pinch 500 420 80 300")
+        XCTAssertEqual(act["action"]?.str, "pinch")
+        XCTAssertEqual(act["x"]?.int, 500)
+        XCTAssertEqual(act["y"]?.int, 420)
+        XCTAssertEqual(act["r1"]?.int, 80)
+        XCTAssertEqual(act["r2"]?.int, 300)
+
+        let dev = FakeDevice()
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("pinch-test-\(UUID().uuidString).json")
+        let pointer = Pointer(device: dev, calibrationFile: url)
+        pointer.absolute = true
+        pointer.touchDigitizer = false
+        do {
+            try await pointer.pinch(0.5, 0.42, from: 0.08, to: 0.30)
+            XCTFail("pinch should refuse when touchDigitizer is off")
+        } catch let error as DeviceError {
+            XCTAssertTrue(error.message.contains("Bluetooth Touch"))
+        }
+
+        pointer.touchDigitizer = true
+        try await pointer.pinch(0.5, 0.42, from: 0.08, to: 0.30)
+        XCTAssertEqual(dev.sent, ["pinch 16384 13762 2621 9830"])
+    }
+
     /// 2026-11-26: a plain `wait` on a loaded page that never moved took the whole 15 s, twice in a run.
     func testPlainWaitOnAScreenWhereNothingMovesEndsAfterStillEnough() async throws {
         WaitFor.plainMost = 15

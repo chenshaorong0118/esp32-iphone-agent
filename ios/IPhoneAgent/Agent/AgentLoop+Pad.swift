@@ -69,6 +69,11 @@ enum PadGeometry {
         case "circle":
             try move("x", "y")
             if let r = a["r"]?.double { out["r"] = .num(r / max(geometry.contentRect.width, 0.01)) }  // r is in x units
+        case "pinch":
+            try move("x", "y")
+            let scale = max(geometry.contentRect.width, 0.01)
+            if let r1 = a["r1"]?.double { out["r1"] = .num(r1 / scale) }
+            if let r2 = a["r2"]?.double { out["r2"] = .num(r2 / scale) }
         default: break
         }
         return out

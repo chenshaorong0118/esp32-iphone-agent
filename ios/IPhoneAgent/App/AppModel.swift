@@ -283,6 +283,7 @@ import UIKit
             let started = s.ap == "streaming" && self?.feed.mirroring == false
             self?.feed.mirroring = s.ap == "streaming"
             self?.pointer.absolute = s.absolutePointer
+            self?.pointer.touchDigitizer = s.touchDigitizer
             self?.pointer.swipeHome = s.isWirelessHID
             if let pointer = self?.pointer, pointer.boardInput != s.hidTransport {  // once per change: it is @Published
                 pointer.boardInput = s.hidTransport
@@ -331,6 +332,7 @@ import UIKit
         board.onLinkDown = { [weak self] in
             self?.pointer.boardPace = nil; self?.pointer.flickInOne = nil; self?.pointer.boardInput = nil
             self?.pointer.absolute = false  // the board may come back with other firmware
+            self?.pointer.touchDigitizer = false
             self?.pointer.swipeHome = false
             self?.wifiVideo.stop()  // the board stops streaming without BLE
             self?.feed.linkLost()

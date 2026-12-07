@@ -14,7 +14,7 @@ final class PromptTests: XCTestCase {
 
     func testActionsTheParserKnowsAreDocumented() {
         for device in [Prompts.Device.phone, .pad] {
-            for verb in ["tap X Y", "swipe X1", "path X1", "circle X Y R", "type TEXT", "key COMBO", "home | back | wait",
+            for verb in ["tap X Y", "swipe X1", "pinch X Y R1 R2", "path X1", "circle X Y R", "type TEXT", "key COMBO", "home | back | wait",
                          "PLAN:", "done ANSWER", "fail REASON", "open APP", "confirm KIND REASON", "read WHAT"] {
                 XCTAssertTrue(Prompts.actor(for: device).contains(verb), "\(device): \(verb)")
             }
@@ -78,7 +78,7 @@ final class PromptTests: XCTestCase {
             .map { $0.replacingOccurrences(of: "iPhone", with: "iPad") }
         XCTAssertEqual(shared.split(separator: "\n", omittingEmptySubsequences: false).map(String.init), phoneLines)
         for line in phone.split(separator: "\n") where line.hasPrefix("  tap ") || line.hasPrefix("  swipe ")
-            || line.hasPrefix("  path ") || line.hasPrefix("  circle ") || line.hasPrefix("  type ") || line.hasPrefix("  key ")
+            || line.hasPrefix("  pinch ") || line.hasPrefix("  path ") || line.hasPrefix("  circle ") || line.hasPrefix("  type ") || line.hasPrefix("  key ")
             || line.hasPrefix("  done ") || line.hasPrefix("  fail ") || line.hasPrefix("  home ") {
             XCTAssertTrue(pad.contains(line), "iPad lost: " + line)
         }

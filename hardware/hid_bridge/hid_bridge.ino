@@ -79,14 +79,18 @@ USBHIDMouse mouse;
 USBHIDKeyboard keyboard;
 USBHIDConsumerControl consumer;
 #endif
-const uint16_t AC_HOME = 0x0223;  // HID consumer page: AC Home
-// The pointer is the absolute mouse now: `abs` works, `move` is emulated on it, the status says "abs":1.
+const uint16_t AC_HOME = 0x0223;        // HID consumer page: AC Home (USB)
+const uint16_t CONSUMER_MENU = 0x0040;  // HID consumer page: Menu (acts as Home on iOS/iPadOS over BLE)
+// The pointer is the absolute mouse or BLE multi-touch digitizer: `abs` works, `move` is emulated, status says "abs":1.
 #if ABS_POINTER
 static bool absPointer() { return true; }
+static bool touchPointer() { return false; }
 #elif defined(HID_DUAL)
-static bool absPointer() { return hid_abs(); }  // `ptrmode abs`, either mode
+static bool absPointer() { return hid_abs() || hid_touch(); }  // `ptrmode abs` (USB) or `ptrmode touch` (BLE)
+static bool touchPointer() { return hid_touch(); }
 #else
 static bool absPointer() { return false; }
+static bool touchPointer() { return false; }
 #endif
 // Homing over BLE: iPadOS opens Notification Center when the pointer keeps pushing up at the top edge with an app
 // in front. BLE takes a report about every 14 ms whatever the gap, so the USB build's 25 reports up (~50 ms at
@@ -243,8 +247,60 @@ String run(const String &line) {
       mouse.glideTo(a, b, step, STEP_MS);
     } else {
       mouse.moveTo(a, b);
-      delay(ABS_SETTLE_MS);
+      if (!touchPointer()) delay(ABS_SETTLE_MS);
     }
+    return "ok";
+  }
+#endif
+#ifdef HID_TRANSPORT_BLE
+  if (cmd == "pinch") {
+    if (!touchPointer()) return "err multi-touch requires Bluetooth Touch mode (ptrmode touch)";
+    long cx = 0, cy = 0, r1 = 0, r2 = 0, ms = 600, steps = 24;
+    int got = sscanf(arg.c_str(), "%ld %ld %ld %ld %ld %ld", &cx, &cy, &r1, &r2, &ms, &steps);
+    if (got < 4) return "err usage: pinch CX CY R1 R2 [ms] [steps]";
+    ble_hid_touch_pinch(cx, cy, r1, r2, (int)ms, (int)steps);
+    holdUntil = 0;
+    return "ok";
+  }
+  if (cmd == "rotate") {
+    if (!touchPointer()) return "err multi-touch requires Bluetooth Touch mode (ptrmode touch)";
+    long cx = 0, cy = 0, r = 0, d1 = 0, d2 = 0, ms = 700, steps = 28;
+    int got = sscanf(arg.c_str(), "%ld %ld %ld %ld %ld %ld %ld", &cx, &cy, &r, &d1, &d2, &ms, &steps);
+    if (got < 5) return "err usage: rotate CX CY R DEG1 DEG2 [ms] [steps]";
+    ble_hid_touch_rotate(cx, cy, r, (int)d1, (int)d2, (int)ms, (int)steps);
+    holdUntil = 0;
+    return "ok";
+  }
+  if (cmd == "twodrag") {
+    if (!touchPointer()) return "err multi-touch requires Bluetooth Touch mode (ptrmode touch)";
+    long x1a = 0, y1a = 0, x1b = 0, y1b = 0, x2a = 0, y2a = 0, x2b = 0, y2b = 0, ms = 600, steps = 24;
+    int got = sscanf(arg.c_str(), "%ld %ld %ld %ld %ld %ld %ld %ld %ld %ld",
+                     &x1a, &y1a, &x1b, &y1b, &x2a, &y2a, &x2b, &y2b, &ms, &steps);
+    if (got < 8) return "err usage: twodrag X1A Y1A X1B Y1B X2A Y2A X2B Y2B [ms] [steps]";
+    ble_hid_touch_two_drag(x1a, y1a, x1b, y1b, x2a, y2a, x2b, y2b, (int)ms, (int)steps);
+    holdUntil = 0;
+    return "ok";
+  }
+  if (cmd == "touch") {
+    if (!touchPointer()) return "err multi-touch requires Bluetooth Touch mode (ptrmode touch)";
+    if (arg == "lift" || !arg.length()) {
+      ble_hid_touch_lift();
+      holdUntil = 0;
+      return "ok";
+    }
+    TouchContact contacts[TOUCH_MAX_CONTACTS];
+    int count = 0;
+    const char *p = arg.c_str();
+    while (*p && count < TOUCH_MAX_CONTACTS) {
+      long cid = 0, tip = 0, tx = 0, ty = 0;
+      int consumed = 0;
+      if (sscanf(p, "%ld %ld %ld %ld%n", &cid, &tip, &tx, &ty, &consumed) < 4 || consumed <= 0) break;
+      contacts[count++] = {(uint8_t)constrain(cid, 0L, 255L), touch_from_abs(tx), touch_from_abs(ty), tip != 0};
+      p += consumed;
+    }
+    if (count == 0) return "err usage: touch lift | touch ID TIP X Y [...]";
+    ble_hid_touch_frame(contacts, count);
+    holdUntil = 0;
     return "ok";
   }
 #endif
@@ -268,11 +324,15 @@ String run(const String &line) {
     holdUntil = 0;
     return "ok";
   }
-  if (cmd == "click") { mouse.press(MOUSE_LEFT); delay(60); mouse.release(MOUSE_LEFT); holdUntil = 0; return "ok"; }
+  if (cmd == "click") { mouse.press(MOUSE_LEFT); delay(touchPointer() ? 70 : 60); mouse.release(MOUSE_LEFT); holdUntil = 0; return "ok"; }
   if (cmd == "scroll") { mouse.move(0, 0, a, b); return "ok"; }
   if (cmd == "type") return typeText(arg);
   if (cmd == "key") return pressCombo(arg) ? "ok" : "err unknown key";
   if (cmd == "homescreen") {
+    if (touchPointer()) {
+      consumer.press(CONSUMER_MENU); delay(60); consumer.release();
+      return "ok";
+    }
     // iOS ignores AC Home over Bluetooth (consumer reports do arrive: volume up shows), and Button 2 goes Home
     // only after the user maps it in AssistiveTouch, which needs a button the board does not have
     // (iPhone 15, 2026-11-19). The error sends the app to the swipe up from the home bar.
@@ -446,7 +506,8 @@ String board(const String &line, const String &id, char who) {
   bool usbLink = who == FROM_CLI && cli_slot() == CLI_USB_SLOT;
   if (usbLink && !hid_ble() &&
       (cmd == "move" || cmd == "click" || cmd == "press" || cmd == "release" || cmd == "abs" || cmd == "home" ||
-       cmd == "homescreen" || cmd == "flick" || cmd == "scroll" || cmd == "type" || cmd == "key"))
+       cmd == "homescreen" || cmd == "flick" || cmd == "scroll" || cmd == "type" || cmd == "key" ||
+       cmd == "pinch" || cmd == "rotate" || cmd == "twodrag" || cmd == "touch"))
     return "err switch the board to Bluetooth input first (hidmode ble)";
   // The CLI must not change what the app relies on: the mirroring format, the radio, the pairing.
   if (who == FROM_CLI && (cmd == "app" || cmd == "log" || cmd == "unpair" || cmd == "res" || cmd == "fps" ||
@@ -559,16 +620,19 @@ String board(const String &line, const String &id, char who) {
     restartAt = (millis() + 500) | 1;  // after the reply has gone out (BLE and serial)
     return "ok " + arg + ", restarting";
   }
-  // `ptrmode` shows the pointer; `ptrmode abs|rel` keeps it and restarts the board into it, as `hidmode` does
-  // (only one of the two mice can be in the USB descriptor, hid_dual.cpp; the Bluetooth report map is fixed at
-  // boot too); the same one answers at once. A USB setting: BLE mode is always relative (src/hid/ptr_mode.h).
-  // Both need AssistiveTouch on.
+  // `ptrmode` shows the pointer; `ptrmode abs|rel|touch` keeps it and restarts the board into it, as `hidmode` does.
+  // USB mode picks between relative and absolute mouse (`rel` | `abs`, AssistiveTouch).
+  // BLE mode defaults to relative mouse (`rel`) and offers opt-in 5-finger Touch Digitizer (`touch`, needs iOS Zoom).
   if (cmd == "ptrmode") {
-    if (!arg.length()) return String("ok ") + (hid_abs() ? "abs" : "rel");
-    if (arg != "abs" && arg != "rel") return "err usage: ptrmode [abs|rel]";
-    if (hid_ble() && arg == "abs") return "err the absolute pointer is USB only for now: over Bluetooth it can leave the screen stuck (issue #203)";
-    if ((arg == "abs") == hid_abs()) return "ok " + arg;
-    if (!hid_set_abs(arg == "abs")) return "err could not save the pointer mode";
+    if (!arg.length()) return String("ok ") + hid_ptr_name();
+    if (arg != "abs" && arg != "rel" && arg != "touch") return "err usage: ptrmode [abs|rel|touch]";
+    if (hid_ble() && arg == "abs")
+      return "err the absolute mouse is USB only (issue #203); use 'ptrmode touch' for Bluetooth multi-touch (needs iOS Zoom)";
+    if (!hid_ble() && arg == "touch")
+      return "err touch digitizer mode is Bluetooth only (switch with hidmode ble first)";
+    if (arg == hid_ptr_name()) return "ok " + arg;
+    bool ok = hid_ble() ? hid_set_touch(arg == "touch") : hid_set_abs(arg == "abs");
+    if (!ok) return "err could not save the pointer mode";
     restartAt = (millis() + 500) | 1;
     return "ok " + arg + ", restarting";
   }
@@ -581,9 +645,11 @@ String board(const String &line, const String &id, char who) {
   return drive(line, who);
 }
 
-// "abs":1 in the full and the short status while the pointer is the absolute mouse: the app sends `abs` and skips
-// calibration. "ptr" (the default image, either mode): the pointer can be switched with `ptrmode`.
-static const char *absField() { return absPointer() ? "\"abs\":1," : ""; }
+// "abs":1 in the full and the short status while the pointer is absolute (USB absolute mouse or BLE touch digitizer):
+// the app sends `abs` and skips calibration. "touch":5 adds native multi-touch (`pinch`, `rotate`, `twodrag`, `touch`).
+static const char *absField() {
+  return touchPointer() ? "\"abs\":1,\"touch\":5," : (absPointer() ? "\"abs\":1," : "");
+}
 
 static const char *cliVia() { return cli_wifi() ? "wifi" : cli_slot() == CLI_USB_SLOT ? "usb" : "ble"; }
 
@@ -622,7 +688,7 @@ String statusJson(bool full, char who) {
 #endif
 #ifdef HID_DUAL
   snprintf(s + len - 1, sizeof s - len + 1, ",\"hidm\":\"%s\",\"ptr\":\"%s\"}", hid_ble() ? "ble" : "usb",
-           hid_abs() ? "abs" : "rel");
+           hid_ptr_name());
   len = strlen(s);
 #endif
   snprintf(s + len - 1, sizeof s - len + 1, ",\"owner\":\"%s\"}", owner);
@@ -652,7 +718,7 @@ String statusJson(bool full, char who) {
   // Required too: a status read returns this same compact object, so without it an app that never saw the full
   // one took a dual board in USB mode for a USB-only board (no Input switch, wrong setup advice).
   snprintf(s + strlen(s), sizeof s - strlen(s), ",\"hidm\":\"%s\",\"ptr\":\"%s\"", hid_ble() ? "ble" : "usb",
-           hid_abs() ? "abs" : "rel");
+           hid_ptr_name());
 #endif
   if (who == FROM_CLI)
     snprintf(s + strlen(s), sizeof s - strlen(s), ",\"busy\":%d,\"ip\":\"%s\"", app, net_ip().c_str());

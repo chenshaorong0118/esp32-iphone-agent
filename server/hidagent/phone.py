@@ -182,6 +182,15 @@ class Phone:
     async def swipe(self, x1: float, y1: float, x2: float, y2: float, hold: bool = True) -> None:
         await self.drag([(x1, y1), (x2, y2)], hold)
 
+    async def pinch(self, cx: float, cy: float, r1: float, r2: float) -> None:
+        """Two-finger horizontal pinch centered at (cx, cy); requires board Bluetooth Touch mode (`ptrmode touch`)."""
+        ix = round(min(max(cx, 0.0), 1.0) * 32767)
+        iy = round(min(max(cy, 0.0), 1.0) * 32767)
+        ir1 = round(min(max(r1, 0.0), 0.5) * 32767)
+        ir2 = round(min(max(r2, 0.0), 0.5) * 32767)
+        await self.device.send(f"pinch {ix} {iy} {ir1} {ir2}")
+        await asyncio.sleep(TAP_GAP)
+
     async def drag(self, points: list[tuple[float, float]], hold: bool = True) -> None:
         """Press at the first point, move through the rest, release: one continuous stroke.
 

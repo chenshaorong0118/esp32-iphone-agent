@@ -14,6 +14,8 @@ import Foundation
     func switchApp() async throws
     func swipe(_ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, hold: Bool) async throws
     func drag(_ points: [CGPoint], hold: Bool) async throws
+    /// Two-finger pinch around (cx, cy) from radius r1 to r2 (requires Bluetooth Touch mode).
+    func pinch(_ cx: Double, _ cy: Double, from r1: Double, to r2: Double) async throws
     /// nil: all of it went in; else what did not (Pointer.type).
     func type(_ text: String) async throws -> String?
     /// `type`, with what is left to paste when the pinyin keyboard could not give a word (HanTyper.Stop.rest).
@@ -39,6 +41,9 @@ extension Gestures {
     func landing(_ x: Double, _ y: Double) async -> CGPoint? { nil }  // fakes and boards that can't see the pointer
     func pointerSeen(near p: CGPoint) async -> Bool? { nil }
     func homeKey() async throws { try await goHome(again: false) }  // fakes
+    func pinch(_ cx: Double, _ cy: Double, from r1: Double, to r2: Double) async throws {
+        throw DeviceError(message: "pinch requires Bluetooth Touch mode (Settings › Board › Pointer › Touch)")
+    }
     func typeStop(_ text: String) async throws -> HanTyper.Stop? { try await type(text).map { .init(note: $0) } }  // fakes
 }
 

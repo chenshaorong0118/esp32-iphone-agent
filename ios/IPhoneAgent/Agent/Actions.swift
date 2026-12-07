@@ -13,7 +13,7 @@ enum Actions {
 
     /// action name -> argument names; numeric arguments are 0-1000 screen coordinates
     static let actions: [String: [String]] = [
-        "tap": ["x", "y"], "swipe": ["x1", "y1", "x2", "y2"], "circle": ["x", "y", "r"], "path": ["points"],
+        "tap": ["x", "y"], "swipe": ["x1", "y1", "x2", "y2"], "pinch": ["x", "y", "r1", "r2"], "circle": ["x", "y", "r"], "path": ["points"],
         "type": ["text"], "clear": [], "key": ["combo"], "done": ["answer"], "fail": ["reason"], "confirm": ["reason"],
         "home": [], "back": [], "wait": [], "open": ["app"], "switch": [],
         "read": ["what"], "collect": ["what"], "find": ["text"], "each": ["text"], "note": ["text"], "progress": ["text"], "remember": ["text"], "learn": ["text"], "write": [],
@@ -25,7 +25,7 @@ enum Actions {
     ]
     static let textArgs: Set<String> = ["text", "combo", "answer", "reason", "what", "app"]
     /// Actions that touch the screen.
-    static let gestures: Set<String> = ["tap", "swipe", "circle", "path", "type", "clear", "key", "home", "back", "open", "say", "switch"]
+    static let gestures: Set<String> = ["tap", "swipe", "pinch", "circle", "path", "type", "clear", "key", "home", "back", "open", "say", "switch"]
     /// Actions that touch the notebook or memory, not the screen (AgentLoop+Memory).
     static let notebookActions: Set<String> = ["read", "note", "progress", "remember", "learn", "write", "tool", "guide", "file", "snap"]
 
@@ -296,6 +296,7 @@ private func pointerPathOnScreen(_ act: JObject) -> [CGPoint] {
     switch act["action"]?.str {
     case "tap": return [f(n("x"), n("y"))]
     case "swipe": return [f(n("x1"), n("y1")), f(n("x2"), n("y2"))]
+    case "pinch": return [f(n("x") - n("r1"), n("y")), f(n("x") + n("r1"), n("y"))]
     case "path": return points(act).map { f($0.x, $0.y) }
     case "circle": return [f(n("x") + n("r"), n("y"))]
     case "home": return [CGPoint(x: 0.5, y: 0.995), CGPoint(x: 0.5, y: 0.6)]

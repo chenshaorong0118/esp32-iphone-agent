@@ -26,6 +26,7 @@ def test_parse_caps_at_six_actions():
 def test_parse_path_and_circle():
     assert parse_command("path 100 200 300 400 500 600")["points"] == [[100, 200], [300, 400], [500, 600]]
     assert parse_command("circle 500 450 200") == {"action": "circle", "x": 500, "y": 450, "r": 200}
+    assert parse_command("pinch 500 420 80 300") == {"action": "pinch", "x": 500, "y": 420, "r1": 80, "r2": 300}
 
 
 @pytest.mark.parametrize("line", ["fly 1 2", "tap 500", "path 1 2 3"])

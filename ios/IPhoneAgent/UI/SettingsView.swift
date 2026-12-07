@@ -298,14 +298,16 @@ extension BoardSettingsView {
             }
             .disabled(switching || !board.connected || app.firmware.taskRunning)
             if board.status?.pointerPickable == true, let ptr = board.status?.ptr {
-                // One setting for both inputs (docs/hid-mode-switch.md)
                 Picker("Pointer", selection: Binding(get: { pointerSwitch ?? ptr }, set: { if $0 != ptr { pointerAsk = $0 } })) {
-                    Text("Absolute").tag("abs")  // the board's default
-                    Text("Relative").tag("rel")
+                    if mode == "ble" {
+                        Text("Relative").tag("rel")
+                        Text("Touch (Zoom)").tag("touch")
+                    } else {
+                        Text("Absolute").tag("abs")  // the board's default
+                        Text("Relative").tag("rel")
+                    }
                 }
                 .disabled(switching || !board.connected || app.firmware.taskRunning || app.calibrator.busy)
-            } else if board.status?.pointerSwitchable == true {  // Bluetooth mode: always the relative pointer
-                Text("Absolute pointer works over USB only").font(.footnote).foregroundStyle(.secondary)
             }
             if switching {
                 HStack { Text("Restarting the board…"); Spacer(); ProgressView() }
@@ -322,7 +324,9 @@ extension BoardSettingsView {
                      ? "The board is a Bluetooth mouse and keyboard: pair it once in Settings › Accessibility › Touch › AssistiveTouch › Devices › Bluetooth Devices. Its USB-C port only powers it."
                      : "The board is this \(DeviceKind.name)'s USB mouse and keyboard: plug it into its USB-C port.")
                 if board.status?.pointerPickable == true {
-                    Text("Absolute: taps land where they are aimed, with no calibration. Relative: the pointer is calibrated and aimed. Both need AssistiveTouch on.")
+                    Text(mode == "ble"
+                         ? "Relative: calibrated mouse pointer (needs AssistiveTouch). Touch (Zoom): native absolute multi-touch with pinch and no calibration (needs Settings › Accessibility › Zoom on at 1×)."
+                         : "Absolute: taps land where they are aimed, with no calibration. Relative: the pointer is calibrated and aimed. Both need AssistiveTouch on.")
                 }
             }
         }
@@ -334,17 +338,20 @@ extension BoardSettingsView {
         } message: {
             Text("The board restarts and reconnects in a few seconds. Start Screen Mirroring again afterwards.")
         }
-        .confirmationDialog(pointerAsk == "abs" ? "Use the absolute pointer?" : "Use the relative pointer?",
+        .confirmationDialog(pointerAsk == "touch" ? "Use Bluetooth multi-touch?"
+                            : (pointerAsk == "abs" ? "Use the absolute pointer?" : "Use the relative pointer?"),
                             isPresented: Binding(get: { pointerAsk != nil }, set: { if !$0 { pointerAsk = nil } }),
                             titleVisibility: .visible) {
             Button("Switch") { if let target = pointerAsk { switchPointer(to: target) } }
             Button("Cancel", role: .cancel) { pointerAsk = nil }
         } message: {
-            // Bluetooth: iOS keeps the mouse it read when it paired; the board tells it of the new one, which may
-            // not be enough (docs/hid-mode-switch.md)
-            Text(mode == "ble"
-                 ? "The board restarts and reconnects in a few seconds. Start Screen Mirroring again afterwards. If the pointer does not follow, forget the board in Settings › Bluetooth and pair it again."
-                 : "The board restarts and reconnects in a few seconds. Start Screen Mirroring again afterwards.")
+            // Bluetooth: iOS keeps the report map it read when it paired; the board announces the change,
+            // and forgetting/re-pairing guarantees iOS reloads the new digitizer map.
+            Text(pointerAsk == "touch"
+                 ? "The board restarts as a Bluetooth multi-touch digitizer. Turn on Settings › Accessibility › Zoom (keep 1×). If touches do not arrive after reconnecting, forget the board in Settings › Bluetooth and pair it again."
+                 : (mode == "ble"
+                    ? "The board restarts and reconnects in a few seconds. Start Screen Mirroring again afterwards. If the pointer does not follow, forget the board in Settings › Bluetooth and pair it again."
+                    : "The board restarts and reconnects in a few seconds. Start Screen Mirroring again afterwards."))
         }
         .onValueChange(of: board.status?.hidm) { _, now in
             if let target = inputSwitch, now == target { inputSwitch = nil }
