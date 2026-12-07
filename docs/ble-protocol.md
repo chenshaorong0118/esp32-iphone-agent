@@ -53,6 +53,11 @@ New:
 - `own [IP | off]` (LAN lock, see "LAN mode") — the phone this board belongs to on a home network: `own` shows it
   (`ok <ip>|none [locked]`), `own IP` sets it, `own off` forgets it. The app never needs it: an `auth` video
   session sets it. Also from the CLI.
+- `ptrmode [abs|rel|touch]` (`HID_DUAL`) — pointer mode (`abs`/`rel` over USB; `rel`/`touch` over BLE). `touch` enables the 5-finger BLE HID multi-touch digitizer (Report ID 4, requires iOS Accessibility › Zoom = ON at 1×) and reports `"abs":1,"touch":5,"ptr":"touch"` in `status`.
+- `pinch CX CY R1 R2 [MS] [STEPS]` (BLE `touch` mode) — two-finger horizontal pinch around `(CX, CY)` in `0..32767` coordinates (`R2 > R1` zooms in, `R2 < R1` zooms out).
+- `rotate CX CY R DEG1 DEG2 [MS] [STEPS]` (BLE `touch` mode) — two-finger circular rotation around `(CX, CY)`.
+- `twodrag X1A Y1A X1B Y1B X2A Y2A X2B Y2B [MS] [STEPS]` (BLE `touch` mode) — independent two-finger drag.
+- `touch ID TIP X Y [...]` / `touch lift` (BLE `touch` mode) — raw up-to-5-finger digitizer frame (`0..32767`) or clean last-position lift.
 When the link drops, the board releases all buttons/keys (same as before).
 
 ## status (JSON, one notify per second, must fit one MTU; keep short keys)

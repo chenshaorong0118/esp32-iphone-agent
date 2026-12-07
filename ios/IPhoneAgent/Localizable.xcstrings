@@ -18082,6 +18082,106 @@
           }
         }
       }
+    },
+    "Relative: calibrated mouse pointer (needs AssistiveTouch). Touch (Zoom): native absolute multi-touch with pinch and no calibration (needs Settings › Accessibility › Zoom on at 1×)." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相对指针：需校准的鼠标指针（需开辅助触控）。触控（缩放模式）：原生绝对坐标多指触控，支持双指缩放且免校准（需在 设置 › 辅助功能 › 缩放 中开启并保持 1×）。"
+          }
+        }
+      }
+    },
+    "The board is in Bluetooth Touch mode, but touches aren't reaching the iPhone. Turn on Settings › Accessibility › Zoom (keep 1×). If you just switched to Touch mode, forget %@ in Settings › Bluetooth and pair it again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "板子处于蓝牙触控模式，但触摸未到达 iPhone。请开启 设置 › 辅助功能 › 缩放（保持 1×）。如果刚切换过模式，请在 设置 › 蓝牙 中忽略 %@ 并重新配对。"
+          }
+        }
+      }
+    },
+    "The board restarts as a Bluetooth multi-touch digitizer. Turn on Settings › Accessibility › Zoom (keep 1×). If touches do not arrive after reconnecting, forget the board in Settings › Bluetooth and pair it again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "板子将重启为蓝牙多指触控模式。请开启 设置 › 辅助功能 › 缩放（保持 1×）。若重连后触摸无响应，请在 设置 › 蓝牙 中忽略此设备并重新配对。"
+          }
+        }
+      }
+    },
+    "Touch (Zoom)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "触控（缩放模式）"
+          }
+        }
+      }
+    },
+    "Use Bluetooth multi-touch?" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换为蓝牙多指触控？"
+          }
+        }
+      }
+    },
+    "Zoom" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缩放"
+          }
+        }
+      }
+    },
+    "Zoom in" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "双指放大"
+          }
+        }
+      }
+    },
+    "Zoom out" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "双指缩小"
+          }
+        }
+      }
+    },
+    "Zooming in" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在放大"
+          }
+        }
+      }
+    },
+    "Zooming out" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在缩小"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

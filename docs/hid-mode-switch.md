@@ -29,21 +29,10 @@ AssistiveTouch › Devices › Bluetooth Devices; for USB, plug it into the phon
   stay in the USB descriptor but nothing is sent on them: with `CDCOnBoot=cdc` the core runs `USB.begin()` in
   `app_main()` before `setup()`, and TinyUSB refuses an interface added later, so which interfaces exist cannot
   depend on a mode read from NVS (created in `setup()`, they never reached the phone).
-- **Pointer** (both modes, one setting): `ptrmode` answers `ok rel` or `ok abs`; `ptrmode abs|rel` saves it in NVS
-  and restarts the board like `hidmode` (the same mode answers at once). A board that never chose (no `abs` key in
-  NVS) runs the absolute mouse, except one that ran BLE mode on firmware from before (BLE saved, no `gen` key): its
-  phone paired with the relative report map, so it keeps the relative mouse until `ptrmode abs`. The choice is then
-  saved (`abs`, `gen`). Only one of the two mice is in the USB descriptor: with
-  both, iOS took no click from the relative one (iPhone 15, 2026-11-23: it moved, calibration failed on its
-  clicks). The descriptor is fixed before `setup()`, so a static constructor picks the mouse from NVS, read with
-  the IDF calls before Arduino opens NVS (`hid_dual.cpp`); either way it is the standard build's descriptor or the
-  `--abs` build's. In BLE mode the report map's mouse (report ID 1) is the same kind: the relative one, or the USB
-  absolute mouse's report (3 buttons, X and Y 0-32767, wheel), with `move`, `home` and `flick` emulated on it as on
-  USB, and a press timed out after 5 s released where the pointer is. The status carries `ptr` (both modes, also in
-  the compact status) and `abs: 1` with the absolute mouse, which is what the app's absolute pointer already reads.
-  iOS keeps the report map it read when it paired: the first BLE boot with another map than the last one
-  (`blemap`) sends Service Changed, as after a `hidmode` switch; if the pointer still does not follow, forget the
-  board in Settings › Bluetooth and pair it again.
+- **Pointer** (`ptrmode [abs|rel|touch]`):
+  - **USB mode**: `rel` (calibrated relative mouse) or `abs` (USB absolute mouse, no calibration; both need AssistiveTouch).
+  - **BLE mode**: defaults to `rel` (BLE absolute mouse stays off per issue #203). Opt-in **`ptrmode touch`** switches the BLE report map to append a **5-finger absolute Touch Screen digitizer (Report ID 4, 0..10000)** alongside Mouse (ID 1), Keyboard (ID 2), and Consumer Control (ID 3), following `shinplaster/IceScreenTouch` (MIT). With **Settings › Accessibility › Zoom = ON (1×)**, iOS delivers Report ID 4 as native `UITouch` events (no AssistiveTouch cursor, no calibration), enables Consumer Menu (`0x0040`) for `homescreen`, and unlocks `pinch`, `rotate`, `twodrag`, and `touch` multi-touch commands. Status carries `"abs":1,"touch":5,"ptr":"touch"`. Lifting always sends `Tip=0` at each contact's last position before an empty report.
+  - Because iOS caches the GATT report map per bond, the first BLE boot after a map change (`blemap`) sends Service Changed; if touches still do not arrive, forget the board in Settings › Bluetooth and pair again.
 - The HID service is registered after the app's services, so the app's handles are the same in both modes. On the
   first boot after a switch the board sends a Service Changed indication to every phone that connects.
 - Over BLE, Home is the swipe from the home bar (iOS ignores AC Home there), and homing pushes up fewer reports so

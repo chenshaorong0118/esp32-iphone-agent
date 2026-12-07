@@ -30,6 +30,20 @@ import XCTest
         pointer.touchDigitizer = true
         try await pointer.pinch(0.5, 0.42, from: 0.08, to: 0.30)
         XCTAssertEqual(dev.sent, ["pinch 16384 13762 2621 9830"])
+
+        // TouchCheck diagnoses Zoom instead of AssistiveTouch when touchDigitizer is active
+        let touchStatus = try XCTUnwrap(BoardStatus.decode(Data(#"{"usb":"ok","hid":"ok","hidm":"ble","abs":1,"touch":5,"ptr":"touch"}"#.utf8)))
+        let cause = TouchCheck.cause(assistiveTouch: false, status: touchStatus)
+        XCTAssertEqual(cause, .touchZoom)
+        XCTAssertFalse(cause.guess, "Touch mode has no cursor dot, so HelpPanel should not ask if a dot is visible")
+        XCTAssertEqual(TouchCheck.diagnosis(assistiveTouch: false, status: touchStatus), TouchCheck.touchZoomAdvice)
+
+        // PadGeometry converts pinch center and scales both radii by content width
+        let geom = ScreenGeometry(screenAspect: 0.75, frameAspect: 1.5, orientation: 0)  // centered 50% width pillarbox
+        let mapped = try PadGeometry.toScreen(act, geom)
+        XCTAssertEqual(mapped["x"]?.double ?? -1, 500, accuracy: 1)
+        XCTAssertEqual(mapped["r1"]?.double ?? -1, 160, accuracy: 1)
+        XCTAssertEqual(mapped["r2"]?.double ?? -1, 600, accuracy: 1)
     }
 
     /// 2026-11-26: a plain `wait` on a loaded page that never moved took the whole 15 s, twice in a run.

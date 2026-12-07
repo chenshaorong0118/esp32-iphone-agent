@@ -284,7 +284,9 @@ import UIKit
             self?.feed.mirroring = s.ap == "streaming"
             self?.pointer.absolute = s.absolutePointer
             self?.pointer.touchDigitizer = s.touchDigitizer
-            self?.pointer.swipeHome = s.isWirelessHID
+            // Touch digitizer mode supports Consumer Menu (0x0040) as a native BLE Home key (108 ms);
+            // other BLE modes still swipe up from the home bar because iOS ignores AC Home over BLE.
+            self?.pointer.swipeHome = s.isWirelessHID && !s.touchDigitizer
             if let pointer = self?.pointer, pointer.boardInput != s.hidTransport {  // once per change: it is @Published
                 pointer.boardInput = s.hidTransport
                 DebugLog.write("pointer: input over \(s.hidTransport), calibrated over \(pointer.calibratedOver ?? "usb")"

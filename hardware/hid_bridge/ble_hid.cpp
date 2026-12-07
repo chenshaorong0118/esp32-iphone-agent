@@ -363,13 +363,18 @@ static void absReport(int8_t wheel) {
 }
 void BleHidMouse::move(int8_t x, int8_t y, int8_t wheel, int8_t pan) {
   if (touchMode) {
-    if (x || y) {
-      absX = constrain((long)absX + x * ABS_MOVE_SCALE, 0, ABS_FULL);
-      absY = constrain((long)absY + y * ABS_MOVE_SCALE, 0, ABS_FULL);
-      if (mouseButtons) touchFinger0(true);
+    if (mouseButtons) {
+      if (x || y) {
+        absX = constrain((long)absX + x * ABS_MOVE_SCALE, 0, ABS_FULL);
+        absY = constrain((long)absY + y * ABS_MOVE_SCALE, 0, ABS_FULL);
+        touchFinger0(true);
+      }
+      return;
     }
-    if (wheel || pan) {
-      int8_t report[] = {0, 0, 0, wheel, pan};
+    // While no finger is down, forward relative mouse nudges (`move 1 0` / `-1 0` keep-awake) and wheel
+    // on report ID 1: keeps iOS awake without drawing a cursor when AssistiveTouch is off.
+    if (x || y || wheel || pan) {
+      int8_t report[] = {0, x, y, wheel, pan};
       send(0, report, sizeof report);
     }
     return;

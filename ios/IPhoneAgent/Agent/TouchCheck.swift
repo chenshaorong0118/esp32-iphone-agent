@@ -13,7 +13,7 @@ struct TouchCheck {
     /// (Pointer.pointerSeen: a fresh frame and no moving dot), so a slow page that changed nothing yet goes on.
     static let rounds = 1
     /// Actions that move the iOS pointer (keys, typing, Home and open go through the keyboard instead).
-    static let pointerActions: Set<String> = ["tap", "swipe", "circle", "path", "back"]
+    static let pointerActions: Set<String> = ["tap", "swipe", "pinch", "circle", "path", "back"]
 
     enum Next: Equatable { case wait, probe }
 
@@ -65,12 +65,13 @@ struct TouchCheck {
     enum Cause: Equatable {
         case usbNotOnPhone       // input is USB, the board's USB sees no host: a charger or power bank only powers it
         case bluetoothNotPaired  // input is Bluetooth, iOS has not connected the board's mouse (status hid not ok)
+        case touchZoom           // Bluetooth Touch mode connected, but Accessibility › Zoom is off or report map stale
         case assistiveTouchOff   // iOS draws no pointer at all
         case otherHost           // Bluetooth looks fine: another paired device (a Mac, an iPad: issue #199) or a stale pairing
         case usb                 // USB looks fine: AssistiveTouch, the cable
 
         /// Pairing the board again is the fix.
-        var pairs: Bool { self == .bluetoothNotPaired || self == .otherHost }
+        var pairs: Bool { self == .bluetoothNotPaired || self == .otherHost || self == .touchZoom }
         /// Nothing the board or iOS reports explains it: ask the user if they see the pointer (PointerQuestion).
         var guess: Bool { self == .otherHost || self == .usb }
     }
@@ -80,6 +81,7 @@ struct TouchCheck {
         if let s = status {
             if s.hidTransport == "usb" && s.usb == "off" { return .usbNotOnPhone }
             if s.bleInput && s.hid != "ok" { return .bluetoothNotPaired }
+            if s.touchDigitizer { return .touchZoom }
         }
         // not `assistiveTouch == false`: UIAccessibility says false with AssistiveTouch on (13 Pro, iOS 27, 2026-11-29);
         // the advice for the other causes says to check AssistiveTouch
@@ -91,10 +93,15 @@ struct TouchCheck {
         switch cause(assistiveTouch: assistiveTouch, status: status) {
         case .usbNotOnPhone: usbNotOnPhone
         case .bluetoothNotPaired: bluetoothNotPaired
+        case .touchZoom: touchZoomAdvice
         case .assistiveTouchOff: assistiveTouchOff
         case .otherHost: otherHostAdvice
         case .usb: advice
         }
+    }
+
+    static var touchZoomAdvice: String {
+        String(localized: "The board is in Bluetooth Touch mode, but touches aren't reaching the iPhone. Turn on Settings › Accessibility › Zoom (keep 1×). If you just switched to Touch mode, forget \(BoardName.current) in Settings › Bluetooth and pair it again.")
     }
 
     static var usbNotOnPhone: String {
