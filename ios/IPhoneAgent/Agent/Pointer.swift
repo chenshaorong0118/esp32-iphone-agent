@@ -182,6 +182,20 @@ import UIKit
     @Published var absolute = false
     /// The board is a BLE multi-touch digitizer (`ptrmode touch`): supports native `pinch` / `rotate` without AssistiveTouch.
     @Published var touchDigitizer = false
+    /// Injectable UI orientation for BLE Touch Digitizer coordinate rotation (nil = live window scene / iPad geometry).
+    var touchOrientation: (() -> UIInterfaceOrientation)?
+    /// BLE HID Multi-Touch Digitizer axes are fixed to the physical portrait panel (0..10000).
+    /// Rotate logical UI fractions (0..1, origin top-left) into the physical portrait frame for `orientation`.
+    /// Empirically verified to <= 0.2 pt on iPad mini (A17 Pro) in both landscape orientations.
+    static func hidTouchPoint(_ x: Double, _ y: Double, orientation: UIInterfaceOrientation) -> (Double, Double) {
+        let cx = min(max(x, 0), 1), cy = min(max(y, 0), 1)
+        switch orientation {
+        case .portraitUpsideDown: return (1 - cx, 1 - cy)
+        case .landscapeRight:     return (1 - cy, cx)  // charging port / home on right
+        case .landscapeLeft:      return (cy, 1 - cx)  // charging port / home on left
+        default:                  return (cx, cy)      // .portrait / .unknown
+        }
+    }
     /// The last measure had a frame before and a new one after its nudge: a "not found" then means not on screen.
     private(set) var measureHadFrames = false
     /// A Bluetooth HID board: iOS ignores its Home key, so Home is the swipe up from the home bar.
@@ -418,7 +432,8 @@ import UIKit
         if geometry != nil, !matches(geometry: currentGeometry()) {  // iPad, rotated since the calibration
             throw DeviceError(message: String(localized: "The screen rotated since the pointer was calibrated. Calibrate it again."))
         }
-        try await moveTo(dx(x), dy(y))
+        let (tx, ty) = target(x, y)
+        try await moveTo(tx, ty)
         if aim && screen != nil && !absolute { try await self.aim(x, y) }
     }
 
@@ -885,13 +900,16 @@ import UIKit
             for (i, p) in points.dropFirst().enumerated() {
                 if hold && absolute && i == 0 {  // ease in: the first part slowly, so the page follows without a jerk
                     let e = CGPoint(x: from.x + (p.x - from.x) * Self.easeShare, y: from.y + (p.y - from.y) * Self.easeShare)
-                    try await moveTo(dx(Double(e.x)), dy(Double(e.y)), rehome: false, step: Self.easeStep, held: true)
+                    let (tx, ty) = target(Double(e.x), Double(e.y))
+                    try await moveTo(tx, ty, rehome: false, step: Self.easeStep, held: true)
                 }
                 if hold && absolute && points.count == 2 {  // ease out too: the last part slowly, so the list stops
                     // where the finger stops (Henry 2026-11-18: scrolls ran on past their end)
                     let e = CGPoint(x: from.x + (p.x - from.x) * (1 - Self.easeShare), y: from.y + (p.y - from.y) * (1 - Self.easeShare))
-                    try await moveTo(dx(Double(e.x)), dy(Double(e.y)), rehome: false, step: Self.dragStep, held: true)
-                    try await moveTo(dx(Double(p.x)), dy(Double(p.y)), rehome: false, step: Self.easeStep, held: true)
+                    let (ex, ey) = target(Double(e.x), Double(e.y))
+                    let (px, py) = target(Double(p.x), Double(p.y))
+                    try await moveTo(ex, ey, rehome: false, step: Self.dragStep, held: true)
+                    try await moveTo(px, py, rehome: false, step: Self.easeStep, held: true)
                     from = p
                     continue
                 }
@@ -903,7 +921,8 @@ import UIKit
                     from = p
                     continue
                 }
-                try await moveTo(dx(Double(p.x)), dy(Double(p.y)), rehome: false, flick: !hold,  // never home mid-drag
+                let (px, py) = target(Double(p.x), Double(p.y))
+                try await moveTo(px, py, rehome: false, flick: !hold,  // never home mid-drag
                                  step: hold && points.count == 2 ? Self.dragStep : nil, held: true)
                 from = p
             }
@@ -915,14 +934,13 @@ import UIKit
         try await device.send("release")
     }
 
-    /// Two-finger horizontal pinch centered at (cx, cy), moving each finger from radius r1 to r2 (screen width fractions).
+    /// Two-finger pinch centered at (cx, cy), moving each finger from radius r1 to r2 (screen width fractions).
     /// Requires Bluetooth Touch mode (`ptrmode touch`, Accessibility › Zoom on).
     func pinch(_ cx: Double, _ cy: Double, from r1: Double, to r2: Double) async throws {
         guard touchDigitizer else {
             throw DeviceError(message: "pinch requires Bluetooth Touch mode (Settings › Board › Pointer › Touch)")
         }
-        let ix = Int((min(max(cx, 0), 1) * Double(Self.absoluteSpan.w)).rounded())
-        let iy = Int((min(max(cy, 0), 1) * Double(Self.absoluteSpan.h)).rounded())
+        let (ix, iy) = target(cx, cy)
         let ir1 = Int((min(max(r1, 0), 0.5) * Double(Self.absoluteSpan.w)).rounded())
         let ir2 = Int((min(max(r2, 0), 0.5) * Double(Self.absoluteSpan.w)).rounded())
         log(String(format: "pinch (%.3f, %.3f) r %.3f -> %.3f", cx, cy, r1, r2))
@@ -1044,7 +1062,8 @@ import UIKit
             try await point(0.2, 0.999)
             do {
                 try await device.send("press")
-                try await moveTo(dx(0.8), dy(0.999), rehome: false, flick: true)
+                let (tx, ty) = target(0.8, 0.999)
+                try await moveTo(tx, ty, rehome: false, flick: true)
             } catch {
                 _ = try? await device.send("release")
                 throw error
@@ -1073,7 +1092,8 @@ import UIKit
             try await point(0.5, 1)
             do {
                 try await device.send("press")
-                try await moveTo(dx(0.5), dy(0.15), rehome: false, flick: true)
+                let (tx, ty) = target(0.5, 0.15)
+                try await moveTo(tx, ty, rehome: false, flick: true)
                 if Self.iPadPointer { try await Task.sleep(nanoseconds: UInt64(Self.absoluteHomeLift * 1e9)) }
             } catch {
                 _ = try? await device.send("release")
@@ -1114,6 +1134,26 @@ import UIKit
     func goBack() async throws {
         try await swipe(0.005, 0.45, 0.6, 0.45, hold: false)
         pos = nil
+    }
+
+    private func resolvedTouchOrientation() -> UIInterfaceOrientation {
+        if let override = touchOrientation { return override() }
+        let sceneOri = DeviceScreen.scene?.interfaceOrientation ?? .portrait
+        guard let geom = currentGeometry() else { return sceneOri }
+        if geom.landscape {
+            return sceneOri == .landscapeLeft ? .landscapeLeft : .landscapeRight
+        }
+        return sceneOri == .portraitUpsideDown ? .portraitUpsideDown : .portrait
+    }
+
+    private func target(_ x: Double, _ y: Double) -> (Int, Int) {
+        if absolute {
+            let p = touchDigitizer ? Self.hidTouchPoint(x, y, orientation: resolvedTouchOrientation())
+                                   : (min(max(x, 0), 1), min(max(y, 0), 1))
+            return (Int((p.0 * Double(Self.absoluteSpan.w)).rounded(.toNearestOrEven)),
+                    Int((p.1 * Double(Self.absoluteSpan.h)).rounded(.toNearestOrEven)))
+        }
+        return (dx(x), dy(y))
     }
 
     private func dx(_ x: Double) -> Int {

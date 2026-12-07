@@ -44,6 +44,28 @@ import XCTest
         XCTAssertEqual(mapped["x"]?.double ?? -1, 500, accuracy: 1)
         XCTAssertEqual(mapped["r1"]?.double ?? -1, 160, accuracy: 1)
         XCTAssertEqual(mapped["r2"]?.double ?? -1, 600, accuracy: 1)
+
+        // BLE Touch Digitizer orientation transforms (verified on iPad mini A17 Pro in both landscape orientations)
+        let pRight = Pointer.hidTouchPoint(0.30, 0.60, orientation: .landscapeRight)
+        XCTAssertEqual(pRight.0, 0.40, accuracy: 1e-9)
+        XCTAssertEqual(pRight.1, 0.30, accuracy: 1e-9)
+        let pLeft = Pointer.hidTouchPoint(0.30, 0.60, orientation: .landscapeLeft)
+        XCTAssertEqual(pLeft.0, 0.60, accuracy: 1e-9)
+        XCTAssertEqual(pLeft.1, 0.70, accuracy: 1e-9)
+        let pDown = Pointer.hidTouchPoint(0.30, 0.60, orientation: .portraitUpsideDown)
+        XCTAssertEqual(pDown.0, 0.70, accuracy: 1e-9)
+        XCTAssertEqual(pDown.1, 0.40, accuracy: 1e-9)
+
+        dev.sent.removeAll()
+        pointer.touchOrientation = { .landscapeRight }
+        try await pointer.point(0.30, 0.60)
+        try await pointer.pinch(0.50, 0.65, from: 0.08, to: 0.25)
+        XCTAssertEqual(dev.sent, ["release", "abs 13107 9830", "pinch 11468 16384 2621 8192"])
+
+        dev.sent.removeAll()
+        pointer.touchOrientation = { .landscapeLeft }
+        try await pointer.point(0.30, 0.60)
+        XCTAssertEqual(dev.sent, ["abs 19660 22937"])
     }
 
     /// 2026-11-26: a plain `wait` on a loaded page that never moved took the whole 15 s, twice in a run.
